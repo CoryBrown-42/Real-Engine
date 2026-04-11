@@ -1,6 +1,7 @@
 #include "EditorUI.h"
 
 #include "imgui.h"
+#include "imgui_internal.h"
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_opengl3.h"
 
@@ -56,6 +57,16 @@ namespace RealEngine {
         if (io.ConfigFlags & ImGuiConfigFlags_DockingEnable) {
             ImGuiID dockspaceId = ImGui::GetID("RealEngineDockspace");
             ImGui::DockSpace(dockspaceId, ImVec2(0.0f, 0.0f), dockspaceFlags);
+
+            // Set up default layout on first frame
+            if (firstFrame) {
+                firstFrame = false;
+                // Only build layout if no saved layout exists
+                ImGuiDockNode* node = ImGui::DockBuilderGetNode(dockspaceId);
+                if (!node || !node->IsSplitNode()) {
+                    SetupDefaultDockLayout(dockspaceId);
+                }
+            }
         }
     }
 
@@ -97,6 +108,41 @@ namespace RealEngine {
         }
 
         if (showDemoWindow) ImGui::ShowDemoWindow(&showDemoWindow);
+    }
+
+    // ==================== DEFAULT DOCK LAYOUT ====================
+    void EditorUI::SetupDefaultDockLayout(unsigned int dockspaceId) {
+        ImGui::DockBuilderRemoveNode(dockspaceId);
+        ImGui::DockBuilderAddNode(dockspaceId, ImGuiDockNodeFlags_DockSpace);
+        ImGui::DockBuilderSetNodeSize(dockspaceId, ImGui::GetMainViewport()->WorkSize);
+
+        // Split: left panel (Hierarchy) | center+right
+        ImGuiID dockLeft, dockCenterRight;
+        ImGui::DockBuilderSplitNode(dockspaceId, ImGuiDir_Left, 0.18f, &dockLeft, &dockCenterRight);
+
+        // Split center+right: center | right panel (Inspector)
+        ImGuiID dockCenter, dockRight;
+        ImGui::DockBuilderSplitNode(dockCenterRight, ImGuiDir_Right, 0.22f, &dockRight, &dockCenter);
+
+        // Split center: top (Scene viewport) | bottom (Console/Project)
+        ImGuiID dockCenterTop, dockBottom;
+        ImGui::DockBuilderSplitNode(dockCenter, ImGuiDir_Down, 0.28f, &dockBottom, &dockCenterTop);
+
+        // Split bottom: Console | Project side by side
+        ImGuiID dockBottomLeft, dockBottomRight;
+        ImGui::DockBuilderSplitNode(dockBottom, ImGuiDir_Right, 0.5f, &dockBottomRight, &dockBottomLeft);
+
+        // Dock windows
+        ImGui::DockBuilderDockWindow("Hierarchy", dockLeft);
+        ImGui::DockBuilderDockWindow("Scene", dockCenterTop);
+        ImGui::DockBuilderDockWindow("Game", dockCenterTop); // tabbed with Scene
+        ImGui::DockBuilderDockWindow("Inspector", dockRight);
+        ImGui::DockBuilderDockWindow("Stats", dockRight); // tabbed with Inspector
+        ImGui::DockBuilderDockWindow("Console", dockBottomLeft);
+        ImGui::DockBuilderDockWindow("Project", dockBottomRight);
+        ImGui::DockBuilderDockWindow("##toolbar", dockCenterTop); // toolbar near viewport
+
+        ImGui::DockBuilderFinish(dockspaceId);
     }
 
     // ==================== MENU BAR ====================

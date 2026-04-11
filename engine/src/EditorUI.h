@@ -101,5 +101,9 @@ namespace RealEngine {
 
         // Project browser
         std::string currentProjectPath = "assets";
+
+        // Docking layout
+        bool firstFrame = true;
+        void SetupDefaultDockLayout(unsigned int dockspaceId);
     };
 }
